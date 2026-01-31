@@ -1,73 +1,77 @@
-# React + TypeScript + Vite
+# ThreadFlow
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-Currently, two official plugins are available:
+Visual AI chat with non-linear conversation branching. Unlike traditional chats, each message is a node on an infinite canvas, allowing you to create branches from any AI response to explore different reasoning paths.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **Visual Canvas** - Infinite canvas powered by React Flow for exploring conversations spatially
+- **Conversation Branching** - Create branches from any AI response to explore alternative paths
+- **Tags System** - Organize nodes with colored tags (Promising, Dead end, Needs review, etc.)
+- **Multiple AI Providers** - Support for OpenAI (GPT-4o, GPT-4 Turbo) and Anthropic (Claude 3.5 Sonnet, Claude 3 Opus)
+- **Local Storage** - All data stored locally in IndexedDB, no server required
+- **Import/Export** - Backup and share conversations with JSON export
+- **Dark Mode** - Full dark theme support
+- **Keyboard Shortcuts** - Fast navigation with Cmd/Ctrl+J (new chat), Cmd/Ctrl+K (search), T (tag)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
 
-## Expanding the ESLint configuration
+- React 19 + TypeScript + Vite
+- React Flow (@xyflow/react) - Infinite canvas
+- Zustand - State management
+- Dexie.js - IndexedDB wrapper
+- shadcn/ui + Tailwind CSS - UI components
+- @dnd-kit - Drag and drop
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Getting Started
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Prerequisites
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- Node.js 18+
+- npm or yarn
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/luansievers/threadflow.git
+cd threadflow
+
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### API Keys Configuration
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+ThreadFlow requires API keys to communicate with AI providers. Keys are stored locally in your browser.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. Open the app and click the **Settings** icon (gear) in the sidebar
+2. Enter your API keys:
+   - **OpenAI**: Get your key at [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+   - **Anthropic**: Get your key at [console.anthropic.com](https://console.anthropic.com/)
+3. Select your preferred default model
+
+## Usage
+
+1. **Start a conversation** - Type in the input at the bottom
+2. **Branch from a response** - Click the "+" button on any AI message to explore a different direction
+3. **Tag nodes** - Press `T` with a node selected to add a tag
+4. **Navigate** - Use mouse/trackpad to pan and zoom the canvas
+5. **Search** - Press `Cmd/Ctrl+K` to search across all conversations
+
+## Scripts
+
+```bash
+npm run dev      # Start dev server
+npm run build    # Production build
+npm run lint     # Run ESLint
+npm run preview  # Preview production build
 ```
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 - see the [LICENSE](LICENSE) file for details.

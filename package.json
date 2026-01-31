@@ -1,8 +1,28 @@
 {
-  "name": "threadflow-temp",
-  "private": true,
-  "version": "0.0.0",
+  "name": "threadflow",
+  "version": "0.1.0",
+  "description": "Visual AI chat with non-linear conversation branching",
+  "author": "Luan Sievers",
+  "license": "GPL-3.0",
   "type": "module",
+  "keywords": [
+    "ai",
+    "chat",
+    "visual",
+    "branching",
+    "react",
+    "canvas",
+    "openai",
+    "anthropic"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/luansievers/threadflow"
+  },
+  "bugs": {
+    "url": "https://github.com/luansievers/threadflow/issues"
+  },
+  "homepage": "https://github.com/luansievers/threadflow#readme",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code internal files
+CLAUDE.md
+.agents/
+.claude/
+
+# Internal docs
+CLEAR_DB.md
+docs/plans/
+taks.md
