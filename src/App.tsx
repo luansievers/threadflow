@@ -4,11 +4,13 @@ import { Header } from '@/components/layout/Header'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useConversationStore } from '@/store/conversation-store'
 import { useUIStore } from '@/store/ui-store'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { cn } from '@/lib/utils'
 
 function App() {
   const { loadConversations } = useConversationStore()
   const { theme, sidebarOpen } = useUIStore()
+  useKeyboardShortcuts()
 
   useEffect(() => {
     loadConversations()
