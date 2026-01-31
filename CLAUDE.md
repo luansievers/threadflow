@@ -36,3 +36,5 @@ Core workflow:
 
 
  --------------------------------------
+
+ > AS tasks estao no arquivo ./docs/plans/2026-01-30-threadflow-implementation.md
