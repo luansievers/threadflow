@@ -1,9 +1,9 @@
-import { Button } from '@/components/ui/button'
+import { Canvas } from '@/components/canvas/Canvas'
 
 function App() {
   return (
-    <div className="p-4">
-      <Button>Test</Button>
+    <div className="h-screen w-screen bg-background">
+      <Canvas />
     </div>
   )
 }
