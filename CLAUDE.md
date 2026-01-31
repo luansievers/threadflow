@@ -4,63 +4,63 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ---
 
-## Contexto do Projeto
+## Project Context
 
-**ThreadFlow** é uma aplicação de chat visual com IA que permite exploração não-linear de conversas. Diferente de chats tradicionais, cada mensagem é um nodo em um canvas, permitindo criar "branches" (ramificações) a partir de qualquer resposta da IA para explorar diferentes caminhos de raciocínio.
+**ThreadFlow** is a visual AI chat application that enables non-linear conversation exploration. Unlike traditional chats, each message is a node on a canvas, allowing users to create "branches" from any AI response to explore different reasoning paths.
 
-**Conceito-chave:** A conversa é uma árvore, não uma lista. Você pode voltar a qualquer resposta e criar uma nova linha de pensamento, mantendo todos os branches visíveis lado a lado.
+**Key concept:** The conversation is a tree, not a list. You can go back to any response and create a new line of thought, keeping all branches visible side by side.
 
 ---
 
-## Comandos Essenciais
+## Essential Commands
 
 ```bash
-# Desenvolvimento
-npm run dev          # Inicia dev server (Vite)
-npm run build        # Build de produção (TypeScript + Vite)
+# Development
+npm run dev          # Start dev server (Vite)
+npm run build        # Production build (TypeScript + Vite)
 npm run lint         # ESLint
-npm run preview      # Preview da build de produção
+npm run preview      # Preview production build
 ```
 
 ---
 
-## Arquitetura de Alto Nível
+## High-Level Architecture
 
-### Stack Principal
+### Main Stack
 - **React 19** + **TypeScript** + **Vite** (build tool)
-- **React Flow (@xyflow/react)**: Canvas infinito com nodos e edges
-- **Zustand**: State management (4 stores principais)
-- **Dexie.js**: Wrapper do IndexedDB para persistência local
-- **shadcn/ui + Tailwind CSS**: UI components e styling
-- **@dnd-kit**: Drag-and-drop (reordenação de tags)
+- **React Flow (@xyflow/react)**: Infinite canvas with nodes and edges
+- **Zustand**: State management (4 main stores)
+- **Dexie.js**: IndexedDB wrapper for local persistence
+- **shadcn/ui + Tailwind CSS**: UI components and styling
+- **@dnd-kit**: Drag-and-drop (tag reordering)
 
-### Estrutura do Estado (Zustand)
+### State Structure (Zustand)
 
-**1. `conversation-store.ts`** - Estado das conversas e mensagens
-- `conversations`: array de todas conversas
-- `currentConversationId`: conversa ativa
-- `nodes`: array de MessageNodes da conversa atual
-- `selectedNodeId`: nodo selecionado no canvas
-- Actions: criar/deletar conversa, adicionar mensagem, selecionar nodo, **applyTag/removeTag**
+**1. `conversation-store.ts`** - Conversations and messages state
+- `conversations`: array of all conversations
+- `currentConversationId`: active conversation
+- `nodes`: array of MessageNodes from current conversation
+- `selectedNodeId`: selected node on canvas
+- Actions: create/delete conversation, add message, select node, **applyTag/removeTag**
 
-**2. `tag-store.ts`** - Sistema de tags (Annotations & Highlights)
-- `tags`: array de todas tags (default + custom)
+**2. `tag-store.ts`** - Tags system (Annotations & Highlights)
+- `tags`: array of all tags (default + custom)
 - Actions: loadTags, createTag, updateTag, deleteTag, reorderTags
-- Tags default: Promising, Dead end, Needs review, Approved
+- Default tags: Promising, Dead end, Needs review, Approved
 
-**3. `ui-store.ts`** - Estado da UI
+**3. `ui-store.ts`** - UI state
 - `theme`: 'light' | 'dark'
-- `sidebarOpen`: sidebar aberta/fechada
+- `sidebarOpen`: sidebar open/closed
 
-**4. `settings-store.ts`** - Configurações do usuário
-- `openaiKey`, `anthropicKey`: API keys do usuário (salvas localmente)
-- `defaultModel`: modelo de IA padrão
+**4. `settings-store.ts`** - User settings
+- `openaiKey`, `anthropicKey`: user API keys (stored locally)
+- `defaultModel`: default AI model
 
-### Modelo de Dados (IndexedDB via Dexie)
+### Data Model (IndexedDB via Dexie)
 
-**Schema Version 2** (atual)
+**Schema Version 2** (current)
 
-**Tabela `conversations`:**
+**`conversations` table:**
 ```typescript
 {
   id: string              // UUID
@@ -70,7 +70,7 @@ npm run preview      # Preview da build de produção
 }
 ```
 
-**Tabela `messages`:**
+**`messages` table:**
 ```typescript
 {
   id: string              // UUID
@@ -78,14 +78,14 @@ npm run preview      # Preview da build de produção
   parentId: string | null // null = root node
   role: 'user' | 'assistant'
   content: string
-  model?: string          // qual IA respondeu
+  model?: string          // which AI responded
   tagId?: string | null   // FK to tags (v2)
   createdAt: Date
   position: { x: number; y: number }
 }
 ```
 
-**Tabela `tags`:** (adicionada v2)
+**`tags` table:** (added in v2)
 ```typescript
 {
   id: string              // UUID
@@ -96,89 +96,89 @@ npm run preview      # Preview da build de produção
 }
 ```
 
-**Estrutura de árvore:** Cada message aponta pro `parentId`. Root nodes têm `parentId = null`. Branches são criados quando múltiplas mensagens têm o mesmo `parentId`.
+**Tree structure:** Each message points to its `parentId`. Root nodes have `parentId = null`. Branches are created when multiple messages share the same `parentId`.
 
-### Sistema de Tags (Feature Principal)
+### Tags System (Main Feature)
 
-**Conceito:** Tags permitem organizar visualmente nodos no canvas com badges coloridas e borders.
+**Concept:** Tags allow visual organization of nodes on canvas with colored badges and borders.
 
-**Características:**
-- **4 tags default** (não deletáveis): Promising, Dead end, Needs review, Approved
-- **Custom tags ilimitadas**: criadas pelo usuário com color picker
-- **Badge + border colorida** (2px) no nodo
-- **Herança opcional**: aplicar tag ao nodo + todos descendentes (recursivo)
-- **Cascade animation**: pulse amarelo (800ms) ao aplicar com herança
-- **Auto text color**: white/black baseado em contraste WCAG AA (4.5:1)
-- **Smart merge** no import/export: reusa tags existentes por name+color
+**Features:**
+- **4 default tags** (non-deletable): Promising, Dead end, Needs review, Approved
+- **Unlimited custom tags**: created by user with color picker
+- **Badge + colored border** (2px) on node
+- **Optional inheritance**: apply tag to node + all descendants (recursive)
+- **Cascade animation**: yellow pulse (800ms) when applying with inheritance
+- **Auto text color**: white/black based on WCAG AA contrast (4.5:1)
+- **Smart merge** on import/export: reuses existing tags by name+color
 
-**Keyboard shortcut:** `T` (abre TagPicker quando nodo selecionado)
+**Keyboard shortcut:** `T` (opens TagPicker when node selected)
 
-**Componentes-chave:**
-- `TagPicker.tsx`: dropdown com lista de tags + checkbox "Apply to descendants"
-- `CreateTagDialog.tsx`: modal com color picker (16 presets + hex custom) + validações
-- `MessageNode.tsx`: renderiza badge + border colorida
-- `SettingsModal.tsx > Tags tab`: CRUD de tags + drag-to-reorder (@dnd-kit)
+**Key components:**
+- `TagPicker.tsx`: dropdown with tag list + "Apply to descendants" checkbox
+- `CreateTagDialog.tsx`: modal with color picker (16 presets + custom hex) + validations
+- `MessageNode.tsx`: renders badge + colored border
+- `SettingsModal.tsx > Tags tab`: tag CRUD + drag-to-reorder (@dnd-kit)
 
 **Utilities:**
 - `color-utils.ts`: getContrastRatio, getTextColorForBackground, findSimilarColor
-- `seed-tags.ts`: seeding das 4 tags default (com guards contra duplicação)
+- `seed-tags.ts`: seeding of 4 default tags (with duplication guards)
 
-### Fluxo de Mensagens
+### Message Flow
 
 1. **User input** → `Canvas.tsx` → `sendMessageFromNode()`
-2. Cria MessageNode (role: 'user') no DB
-3. Chama `buildChatHistory()` para montar histórico do branch atual
-4. Envia pro AI provider (`/lib/ai/openai.ts` ou `/lib/ai/anthropic.ts`)
-5. Cria MessageNode (role: 'assistant') com resposta
-6. React Flow re-renderiza canvas com novos nodos
-7. Auto-layout aplica DFS para reorganizar posições
+2. Creates MessageNode (role: 'user') in DB
+3. Calls `buildChatHistory()` to build current branch history
+4. Sends to AI provider (`/lib/ai/openai.ts` or `/lib/ai/anthropic.ts`)
+5. Creates MessageNode (role: 'assistant') with response
+6. React Flow re-renders canvas with new nodes
+7. Auto-layout applies DFS to reorganize positions
 
-**Branching:** Usuário clica no botão "+" de um nodo assistant → abre inline input → nova mensagem user com aquele nodo como `parentId`
+**Branching:** User clicks "+" button on assistant node → opens inline input → new user message with that node as `parentId`
 
-### Componentes Principais
+### Main Components
 
-**`Canvas.tsx`** (componente mais crítico)
-- Wrapper do React Flow
-- Gerencia estado local do canvas (nodes, edges, branchState, highlightedNodeIds)
-- Converte MessageNodes (store) → Flow Nodes (React Flow)
-- Lógica de envio de mensagens e branching
-- **Lógica de tags**: handleTagClick, handleRemoveTag, handleSelectTag
-- useAlertDialog para confirmações (não usar alert/confirm nativos)
+**`Canvas.tsx`** (most critical component)
+- React Flow wrapper
+- Manages local canvas state (nodes, edges, branchState, highlightedNodeIds)
+- Converts MessageNodes (store) → Flow Nodes (React Flow)
+- Message sending and branching logic
+- **Tags logic**: handleTagClick, handleRemoveTag, handleSelectTag
+- useAlertDialog for confirmations (don't use native alert/confirm)
 
 **`MessageNode.tsx`**
-- Custom node type do React Flow
-- Renderiza mensagem user ou assistant
-- **Badge colorido** no top-right (se tagId presente)
-- **Border 2px** com cor da tag
-- **Highlight animation** quando isHighlighted=true
-- Botão "+" para criar branch (só em assistant nodes)
+- Custom React Flow node type
+- Renders user or assistant message
+- **Colored badge** at top-right (if tagId present)
+- **2px border** with tag color
+- **Highlight animation** when isHighlighted=true
+- "+" button to create branch (only on assistant nodes)
 
 **`Sidebar.tsx`**
-- Lista de conversas
-- CRUD: criar, selecionar, deletar conversa
+- Conversation list
+- CRUD: create, select, delete conversation
 
 **`MessageInput.tsx`**
-- Input fixo no bottom da tela
-- Envia mensagem continuando do último nodo ou nodo selecionado
+- Fixed input at bottom of screen
+- Sends message continuing from last node or selected node
 
-### Integrações de IA
+### AI Integrations
 
-**`/lib/ai/index.ts`** - Façade para AIs
-- `buildChatHistory()`: constrói array de mensagens do root até target node (caminha pela árvore via parentId)
-- `sendAIMessage()`: despacha pra OpenAI ou Anthropic conforme modelo
+**`/lib/ai/index.ts`** - AI façade
+- `buildChatHistory()`: builds message array from root to target node (walks tree via parentId)
+- `sendAIMessage()`: dispatches to OpenAI or Anthropic based on model
 
-**Modelos suportados:**
+**Supported models:**
 - OpenAI: `gpt-4o`, `gpt-4-turbo`
 - Anthropic: `claude-3-5-sonnet`, `claude-3-opus`
 
-API keys são armazenadas localmente (IndexedDB) e gerenciadas pelo usuário.
+API keys are stored locally (IndexedDB) and managed by user.
 
 ### Auto-Layout (`/lib/layout.ts`)
 
-Algoritmo de layout automático para organizar nodos na árvore:
-- **DFS (Depth-First Search)** pra calcular posições
-- Parents centralizados entre children
-- Gaps configuráveis (horizontal: 150px, vertical: 50px)
+Automatic layout algorithm to organize nodes in tree:
+- **DFS (Depth-First Search)** to calculate positions
+- Parents centered between children
+- Configurable gaps (horizontal: 150px, vertical: 50px)
 
 ### Import/Export (`/lib/export.ts`)
 
@@ -187,7 +187,7 @@ Algoritmo de layout automático para organizar nodos na árvore:
 {
   version: 2,
   exportedAt: string,
-  tags: Tag[],                    // Apenas tags usadas
+  tags: Tag[],                    // Only used tags
   conversations: [{
     conversation: Conversation,
     messages: MessageNode[]
@@ -195,102 +195,102 @@ Algoritmo de layout automático para organizar nodos na árvore:
 }
 ```
 
-**Import:** Smart merge de tags (reusa por name+color), backward compatible com v1
+**Import:** Smart tag merge (reuses by name+color), backward compatible with v1
 
 ---
 
-## Padrões de Código
+## Code Patterns
 
 ### Path Aliases
-`@/*` → `./src/*` (configurado em vite.config.ts e tsconfig.json)
+`@/*` → `./src/*` (configured in vite.config.ts and tsconfig.json)
 
-Sempre use imports absolutos:
+Always use absolute imports:
 ```typescript
 import { useConversationStore } from '@/store/conversation-store'
 import { MessageNode } from '@/components/canvas/MessageNode'
 ```
 
 ### React Flow Node Types
-Nodos customizados são registrados em `Canvas.tsx`:
+Custom nodes are registered in `Canvas.tsx`:
 ```typescript
 const nodeTypes = { message: MessageNode }
 ```
 
-### Estado vs. Props
-- **Canvas.tsx**: "single source of truth" pra lógica de mensagens
-- Components recebem callbacks, não manipulam store diretamente (exceto stores próprios como ui-store, tag-store)
+### State vs. Props
+- **Canvas.tsx**: "single source of truth" for message logic
+- Components receive callbacks, don't manipulate store directly (except own stores like ui-store, tag-store)
 
 ### Dexie Patterns
-Sempre use transações implícitas:
+Always use implicit transactions:
 ```typescript
-await db.messages.add(newMessage)           // Adiciona
-await db.messages.update(id, { position })  // Atualiza
+await db.messages.add(newMessage)           // Add
+await db.messages.update(id, { position })  // Update
 await db.messages.where('conversationId').equals(id).toArray() // Query
 ```
 
-**⚠️ Boolean queries:** Dexie não suporta `.equals(boolean)` em indexes. Use `.toArray()` + `.filter()`:
+**⚠️ Boolean queries:** Dexie doesn't support `.equals(boolean)` on indexes. Use `.toArray()` + `.filter()`:
 ```typescript
-// ❌ ERRADO
+// ❌ WRONG
 const tags = await db.tags.where('isDefault').equals(true).toArray()
 
-// ✅ CORRETO
+// ✅ CORRECT
 const allTags = await db.tags.toArray()
 const defaultTags = allTags.filter(t => t.isDefault)
 ```
 
 ### AlertDialog Pattern
 
-**Nunca use `alert()` ou `confirm()` nativos.** Sempre use `useAlertDialog` hook:
+**Never use native `alert()` or `confirm()`.** Always use `useAlertDialog` hook:
 
 ```typescript
 import { useAlertDialog } from '@/hooks/useAlertDialog'
 
 const { alert, confirm } = useAlertDialog()
 
-// Alert simples
+// Simple alert
 alert('Title', 'Description')
 
-// Confirmação com 2 ações
+// Confirmation with 2 actions
 confirm(
   'Title',
   'Description',
-  onConfirm,              // Primary action (botão direito)
+  onConfirm,              // Primary action (right button)
   'Confirm Text',
   'Cancel Text',
-  onCancel                // Secondary action (botão esquerdo) - opcional
+  onCancel                // Secondary action (left button) - optional
 )
 ```
 
-Provider já está em `App.tsx` (`<AlertDialogProvider />`).
+Provider is already in `App.tsx` (`<AlertDialogProvider />`).
 
 ### Color Utilities
 
-Para trabalhar com cores de tags, use `color-utils.ts`:
+For working with tag colors, use `color-utils.ts`:
 
 ```typescript
 import {
-  getContrastRatio,           // WCAG contrast ratio entre 2 cores
-  getTextColorForBackground,  // Retorna '#ffffff' ou '#000000'
-  meetsWCAGAA,                // Check se ≥4.5:1
-  findSimilarColor            // Detecta conflitos (<50 distance)
+  getContrastRatio,           // WCAG contrast ratio between 2 colors
+  getTextColorForBackground,  // Returns '#ffffff' or '#000000'
+  meetsWCAGAA,                // Check if ≥4.5:1
+  findSimilarColor            // Detects conflicts (<50 distance)
 } from '@/lib/color-utils'
 
-// Auto-determinar cor de texto
+// Auto-determine text color
 const textColor = getTextColorForBackground('#3b82f6') // → '#ffffff'
 
-// Validar contraste
+// Validate contrast
 if (!meetsWCAGAA(bgColor, textColor)) {
   console.warn('Low contrast!')
 }
 
-// Detectar cores similares
+// Detect similar colors
 const similarTag = findSimilarColor('#10b982', existingTags)
 if (similarTag) alert(`Similar to ${similarTag}`)
 ```
 
 ### React StrictMode Guards
 
-App usa StrictMode em dev (double render). Para inicializações únicas:
+App uses StrictMode in dev (double render). For single-run initializations:
 
 ```typescript
 const initialized = useRef(false)
@@ -303,77 +303,68 @@ useEffect(() => {
 }, [])  // Empty array
 ```
 
-**seedDefaultTags** tem mutex interno (não precisa guard externo).
+**seedDefaultTags** has internal mutex (no external guard needed).
 
 ---
 
 ## Keyboard Shortcuts
 
-Definidos em `useKeyboardShortcuts.ts` + canvas local:
-- **Cmd/Ctrl + J**: Nova conversa
+Defined in `useKeyboardShortcuts.ts` + canvas local:
+- **Cmd/Ctrl + J**: New conversation
 - **Cmd/Ctrl + /**: Toggle sidebar
-- **Cmd/Ctrl + K**: Abrir busca (SearchModal)
-- **T**: Abrir TagPicker (quando nodo selecionado)
+- **Cmd/Ctrl + K**: Open search (SearchModal)
+- **T**: Open TagPicker (when node selected)
 
-Ao adicionar novos shortcuts, atualizar também `KeyboardShortcutsFooter.tsx`.
+When adding new shortcuts, also update `KeyboardShortcutsFooter.tsx`.
 
 ---
 
-## Temas
+## Themes
 
-Theme toggle gerenciado por `ui-store`. Classes Tailwind usam `dark:` prefix.
+Theme toggle managed by `ui-store`. Tailwind classes use `dark:` prefix.
 
-Troca de tema aplica classe `.dark` no `<html>`:
+Theme switch applies `.dark` class on `<html>`:
 ```typescript
 document.documentElement.classList.toggle('dark', theme === 'dark')
 ```
 
-**Tags são theme-aware:** Text color ajusta automaticamente (white/black) baseado em luminance.
+**Tags are theme-aware:** Text color adjusts automatically (white/black) based on luminance.
 
 ---
 
 ## Debugging Tips
 
-### Ver estrutura de mensagens no console:
+### View message structure in console:
 ```typescript
 const nodes = useConversationStore((s) => s.nodes)
 console.table(nodes.map(n => ({ id: n.id, parentId: n.parentId, role: n.role, tagId: n.tagId })))
 ```
 
-### Ver estado do IndexedDB:
-Abra DevTools → Application → IndexedDB → ThreadFlowDB
+### View IndexedDB state:
+Open DevTools → Application → IndexedDB → ThreadFlowDB
 
-### Limpar database (para testes):
+### Clear database (for testing):
 ```javascript
 // DevTools console
 indexedDB.deleteDatabase('ThreadFlowDB')
 location.reload()
 ```
 
-Ver também: `CLEAR_DB.md` (guia completo)
+See also: `CLEAR_DB.md` (complete guide)
 
-### Ver tags carregadas:
+### View loaded tags:
 ```typescript
 const { tags } = useTagStore()
 console.table(tags)
 ```
 
-### Testar branching sem IA:
-Comente chamada `sendAIMessage()` em `Canvas.tsx` e crie nodo assistant mock.
+### Test branching without AI:
+Comment out `sendAIMessage()` call in `Canvas.tsx` and create mock assistant node.
 
 ---
 
-## Documentação Adicional
+## Additional Documentation
 
-- **`docs/plans/2026-01-31-annotations-highlights-design.md`**: Design completo do sistema de tags
-- **`docs/TESTING.md`**: Checklist de testes do sistema de tags
-- **`CLEAR_DB.md`**: Como limpar IndexedDB e testar duplicações
-
----
-
-## Comunicação com o Usuário
-
-Conforme instruções do CLAUDE.md global:
-- **Idioma:** Português (Brasil) para comunicação
-- **Código:** SEMPRE em inglês (funções, variáveis, comentários, mensagens)
-- **Estilo:** Conciso e direto
+- **`docs/plans/2026-01-31-annotations-highlights-design.md`**: Complete tags system design
+- **`docs/TESTING.md`**: Tags system testing checklist
+- **`CLEAR_DB.md`**: How to clear IndexedDB and test duplications
