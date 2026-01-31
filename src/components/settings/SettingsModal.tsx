@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -8,14 +8,18 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Settings } from 'lucide-react'
+import { Settings, Download, Upload } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
+import { useConversationStore } from '@/store/conversation-store'
+import { exportAllConversations, importConversations, downloadJson } from '@/lib/export'
 
 export function SettingsModal() {
   const { openaiKey, anthropicKey, setOpenAIKey, setAnthropicKey } = useSettingsStore()
+  const { loadConversations } = useConversationStore()
   const [localOpenAI, setLocalOpenAI] = useState(openaiKey)
   const [localAnthropic, setLocalAnthropic] = useState(anthropicKey)
   const [open, setOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleOpenChange = (newOpen: boolean) => {
     if (newOpen) {
@@ -29,6 +33,31 @@ export function SettingsModal() {
     setOpenAIKey(localOpenAI)
     setAnthropicKey(localAnthropic)
     setOpen(false)
+  }
+
+  const handleExport = async () => {
+    try {
+      const data = await exportAllConversations()
+      downloadJson(data, `threadflow-export-${Date.now()}.json`)
+    } catch (error) {
+      alert('Failed to export')
+    }
+  }
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    try {
+      const text = await file.text()
+      const count = await importConversations(text)
+      await loadConversations()
+      alert(`Imported ${count} conversation(s)`)
+    } catch (error) {
+      alert('Failed to import: invalid file')
+    }
+
+    e.target.value = ''
   }
 
   return (
@@ -61,6 +90,25 @@ export function SettingsModal() {
               placeholder="sk-ant-..."
             />
           </div>
+
+          <div className="flex gap-2 border-t pt-4">
+            <Button variant="outline" onClick={handleExport} className="flex-1">
+              <Download className="mr-2 h-4 w-4" />
+              Export All
+            </Button>
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="flex-1">
+              <Upload className="mr-2 h-4 w-4" />
+              Import
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              onChange={handleImport}
+              className="hidden"
+            />
+          </div>
+
           <Button onClick={handleSave} className="w-full">
             Save
           </Button>
