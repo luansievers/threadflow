@@ -29,5 +29,9 @@
 
 [x] - Já concluímos até a task 4.2. Agora implemente a task 5.1, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
 [x] - Já concluímos até a task 5.1. Agora implemente a task 5.2, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
-[ ] - Já concluímos até a task 5.2. Agora implemente a task 5.3, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
-[ ] - Já concluímos até a task 5.3. Agora implemente a task 5.4, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
+[x] - Já concluímos até a task 5.2. Agora implemente a task 5.3, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
+[x] - Já concluímos até a task 5.3. Agora implemente a task 5.4, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
+
+# Task Final
+
+[ ] - Já concluímos até a task 5.4. Agora implemente a task final, realize os testes e só continue se tudo estiver verificado e funcionando. Se for possível realizar alguma etapa em paralelo, faça isso. Ao final, me informe se algo não foi feito e explique o motivo.
