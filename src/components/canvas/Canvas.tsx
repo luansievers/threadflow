@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useEffect } from 'react'
+import { useCallback, useMemo, useEffect, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -42,6 +42,8 @@ function CanvasInner() {
   const { openaiKey, anthropicKey } = useSettingsStore()
   const { fitView } = useReactFlow()
 
+  const [branchingNodeId, setBranchingNodeId] = useState<string | null>(null)
+
   // Calculate next position for a child node
   const getChildPosition = useCallback((parentId: string) => {
     const parent = messageNodes.find((n) => n.id === parentId)
@@ -56,44 +58,6 @@ function CanvasInner() {
       y: parent.position.y + yOffset,
     }
   }, [messageNodes])
-
-  // Convert message nodes to React Flow nodes
-  const flowNodes = useMemo(() => {
-    return messageNodes.map((node) => ({
-      id: node.id,
-      type: 'message' as const,
-      position: node.position,
-      data: {
-        role: node.role,
-        content: node.content,
-        model: node.model,
-        onSelect: node.role === 'assistant'
-          ? () => selectNode(node.id)
-          : undefined,
-      },
-      selected: node.id === selectedNodeId,
-    }))
-  }, [messageNodes, selectedNodeId, selectNode])
-
-  // Build edges from parent relationships
-  const flowEdges = useMemo<Edge[]>(() => {
-    return messageNodes
-      .filter((node) => node.parentId)
-      .map((node) => ({
-        id: `e-${node.parentId}-${node.id}`,
-        source: node.parentId!,
-        target: node.id,
-      }))
-  }, [messageNodes])
-
-  const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges)
-
-  // Sync flow state with store
-  useEffect(() => {
-    setNodes(flowNodes)
-    setEdges(flowEdges)
-  }, [flowNodes, flowEdges, setNodes, setEdges])
 
   const sendMessageFromNode = useCallback(async (
     content: string,
@@ -185,6 +149,70 @@ function CanvasInner() {
     selectConversation,
     fitView,
   ])
+
+  const handleBranch = useCallback(async (parentNodeId: string, content: string) => {
+    setBranchingNodeId(null)
+    const position = getChildPosition(parentNodeId)
+    await sendMessageFromNode(content, parentNodeId, position)
+  }, [getChildPosition, sendMessageFromNode])
+
+  const handleCancelBranch = useCallback(() => {
+    setBranchingNodeId(null)
+  }, [])
+
+  // Convert message nodes to React Flow nodes
+  const flowNodes = useMemo(() => {
+    // Find the last user node (most recent by createdAt)
+    const lastUserNode = isLoading
+      ? messageNodes
+          .filter((n) => n.role === 'user')
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
+      : null
+
+    return messageNodes.map((node) => ({
+      id: node.id,
+      type: 'message' as const,
+      position: node.position,
+      data: {
+        role: node.role,
+        content: node.content,
+        model: node.model,
+        isWaitingResponse: isLoading && node.id === lastUserNode?.id,
+        onSelect: node.role === 'assistant'
+          ? () => {
+              selectNode(node.id)
+              setBranchingNodeId(node.id)
+            }
+          : undefined,
+        onBranch: node.role === 'assistant'
+          ? (content: string) => handleBranch(node.id, content)
+          : undefined,
+        onCancelBranch: handleCancelBranch,
+        showBranchInput: node.id === branchingNodeId,
+      },
+      selected: node.id === selectedNodeId,
+    }))
+  }, [messageNodes, selectedNodeId, branchingNodeId, isLoading, selectNode, handleBranch, handleCancelBranch])
+
+  // Build edges from parent relationships
+  const flowEdges = useMemo<Edge[]>(() => {
+    return messageNodes
+      .filter((node) => node.parentId)
+      .map((node) => ({
+        id: `e-${node.parentId}-${node.id}`,
+        source: node.parentId!,
+        target: node.id,
+      }))
+  }, [messageNodes])
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges)
+
+  // Sync flow state with store
+  useEffect(() => {
+    setNodes(flowNodes)
+    setEdges(flowEdges)
+  }, [flowNodes, flowEdges, setNodes, setEdges])
 
   const handleSend = useCallback(async (content: string) => {
     if (!currentConversationId) {
