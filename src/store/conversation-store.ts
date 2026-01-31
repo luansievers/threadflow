@@ -15,6 +15,7 @@ interface ConversationState {
   createConversation: (title?: string) => Promise<string>
   selectConversation: (id: string) => Promise<void>
   deleteConversation: (id: string) => Promise<void>
+  renameConversation: (id: string, newTitle: string) => Promise<void>
 
   addMessage: (message: Omit<MessageNode, 'id' | 'createdAt'>) => Promise<MessageNode>
   selectNode: (id: string | null) => void
@@ -65,6 +66,22 @@ export const useConversationStore = create<ConversationState>((set) => ({
       conversations: state.conversations.filter((c) => c.id !== id),
       currentConversationId: state.currentConversationId === id ? null : state.currentConversationId,
       nodes: state.currentConversationId === id ? [] : state.nodes,
+    }))
+  },
+
+  renameConversation: async (id: string, newTitle: string) => {
+    const trimmed = newTitle.trim()
+    if (!trimmed) return
+
+    await db.conversations.update(id, {
+      title: trimmed,
+      updatedAt: new Date(),
+    })
+
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === id ? { ...c, title: trimmed, updatedAt: new Date() } : c
+      ),
     }))
   },
 
