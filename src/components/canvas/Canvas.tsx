@@ -4,6 +4,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  Panel,
   useNodesState,
   useEdgesState,
   ReactFlowProvider,
@@ -18,6 +19,10 @@ import { InlineInput } from './InlineInput'
 import { useConversationStore } from '@/store/conversation-store'
 import { useSettingsStore } from '@/store/settings-store'
 import { sendAIMessage, buildChatHistory } from '@/lib/ai'
+import { autoLayout } from '@/lib/layout'
+import { db } from '@/lib/db'
+import { Button } from '@/components/ui/button'
+import { Network } from 'lucide-react'
 
 const nodeTypes = {
   message: MessageNode,
@@ -39,10 +44,12 @@ function CanvasInner() {
     selectNode,
     setLoading,
     createConversation,
+    selectConversation,
   } = useConversationStore()
 
   const { openaiKey, anthropicKey } = useSettingsStore()
   const [branchState, setBranchState] = useState<BranchState | null>(null)
+  const [isLayouting, setIsLayouting] = useState(false)
 
   // Calculate next position for a child node
   const getChildPosition = useCallback((parentId: string) => {
@@ -188,6 +195,28 @@ function CanvasInner() {
     [selectNode]
   )
 
+  const handleAutoLayout = useCallback(async () => {
+    if (!currentConversationId || messageNodes.length === 0) return
+
+    setIsLayouting(true)
+    try {
+      const positions = autoLayout(messageNodes)
+
+      // Update positions in database
+      for (const [id, pos] of positions) {
+        await db.messages.update(id, { position: pos })
+      }
+
+      // Reload to refresh view
+      await selectConversation(currentConversationId)
+    } catch (error) {
+      console.error('Auto-layout error:', error)
+      alert('Failed to apply auto-layout')
+    } finally {
+      setIsLayouting(false)
+    }
+  }, [messageNodes, currentConversationId, selectConversation])
+
   return (
     <div className="relative flex h-full flex-col">
       <div className="flex-1">
@@ -203,6 +232,18 @@ function CanvasInner() {
           <Background />
           <Controls />
           <MiniMap />
+          <Panel position="top-right" className="m-2">
+            <Button
+              onClick={handleAutoLayout}
+              disabled={isLayouting || messageNodes.length === 0}
+              variant="secondary"
+              size="sm"
+              className="shadow-lg"
+            >
+              <Network className="mr-2 h-4 w-4" />
+              Auto-Layout
+            </Button>
+          </Panel>
         </ReactFlow>
       </div>
 
