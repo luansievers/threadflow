@@ -8,7 +8,7 @@ export interface MessageNodeData {
   role: 'user' | 'assistant'
   content: string
   model?: string
-  onBranch?: () => void
+  onSelect?: () => void
 }
 
 type MessageNodeProps = NodeProps & {
@@ -26,11 +26,11 @@ export const MessageNode = memo(function MessageNode({
   return (
     <div
       className={cn(
-        'relative max-w-[400px] rounded-lg border p-3 shadow-sm',
+        'relative max-w-[400px] rounded-lg border p-3 shadow-sm transition-all',
         isUser
           ? 'border-blue-500 bg-blue-500/10'
           : 'border-green-500 bg-green-500/10',
-        selected && 'ring-2 ring-primary'
+        selected && 'ring-4 ring-primary ring-offset-2 shadow-lg shadow-primary/50'
       )}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -63,14 +63,14 @@ export const MessageNode = memo(function MessageNode({
         className="!bg-muted-foreground"
       />
 
-      {isAssistant && hovered && data.onBranch && (
+      {isAssistant && hovered && data.onSelect && (
         <Button
           size="icon"
           variant="secondary"
           className="absolute -bottom-3 left-1/2 h-6 w-6 -translate-x-1/2 rounded-full"
           onClick={(e) => {
             e.stopPropagation()
-            data.onBranch?.()
+            data.onSelect?.()
           }}
         >
           <Plus className="h-3 w-3" />

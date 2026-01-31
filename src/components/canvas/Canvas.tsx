@@ -1,13 +1,13 @@
-import { useCallback, useMemo, useEffect, useState } from 'react'
+import { useCallback, useMemo, useEffect } from 'react'
 import {
   ReactFlow,
   Background,
   Controls,
   MiniMap,
-  Panel,
   useNodesState,
   useEdgesState,
   ReactFlowProvider,
+  useReactFlow,
   type Node,
   type Edge,
 } from '@xyflow/react'
@@ -15,22 +15,14 @@ import '@xyflow/react/dist/style.css'
 
 import { MessageNode } from './MessageNode'
 import { MessageInput } from '@/components/chat/MessageInput'
-import { InlineInput } from './InlineInput'
 import { useConversationStore } from '@/store/conversation-store'
 import { useSettingsStore } from '@/store/settings-store'
 import { sendAIMessage, buildChatHistory } from '@/lib/ai'
 import { autoLayout } from '@/lib/layout'
 import { db } from '@/lib/db'
-import { Button } from '@/components/ui/button'
-import { Network } from 'lucide-react'
 
 const nodeTypes = {
   message: MessageNode,
-}
-
-interface BranchState {
-  nodeId: string
-  position: { x: number; y: number }
 }
 
 function CanvasInner() {
@@ -48,8 +40,7 @@ function CanvasInner() {
   } = useConversationStore()
 
   const { openaiKey, anthropicKey } = useSettingsStore()
-  const [branchState, setBranchState] = useState<BranchState | null>(null)
-  const [isLayouting, setIsLayouting] = useState(false)
+  const { fitView } = useReactFlow()
 
   // Calculate next position for a child node
   const getChildPosition = useCallback((parentId: string) => {
@@ -76,16 +67,13 @@ function CanvasInner() {
         role: node.role,
         content: node.content,
         model: node.model,
-        onBranch: node.role === 'assistant'
-          ? () => {
-              const pos = getChildPosition(node.id)
-              setBranchState({ nodeId: node.id, position: pos })
-            }
+        onSelect: node.role === 'assistant'
+          ? () => selectNode(node.id)
           : undefined,
       },
       selected: node.id === selectedNodeId,
     }))
-  }, [messageNodes, selectedNodeId, getChildPosition])
+  }, [messageNodes, selectedNodeId, selectNode])
 
   // Build edges from parent relationships
   const flowEdges = useMemo<Edge[]>(() => {
@@ -143,7 +131,7 @@ function CanvasInner() {
       const response = await sendAIMessage(history, apiKey, selectedModel)
 
       // Add AI response
-      await addMessage({
+      const aiMessage = await addMessage({
         conversationId,
         parentId: userMessage.id,
         role: 'assistant',
@@ -151,6 +139,34 @@ function CanvasInner() {
         model: response.model,
         position: { x: position.x + 500, y: position.y },
       })
+
+      // Apply auto-layout after receiving AI response
+      // Reload conversation to get updated messages
+      await selectConversation(conversationId)
+
+      // Get updated messages and apply layout
+      const updatedMessages = await db.messages
+        .where('conversationId')
+        .equals(conversationId)
+        .toArray()
+
+      const positions = autoLayout(updatedMessages)
+
+      for (const [id, pos] of positions) {
+        await db.messages.update(id, { position: pos })
+      }
+
+      // Reload again to show new positions
+      await selectConversation(conversationId)
+
+      // Smooth zoom to new AI message
+      setTimeout(() => {
+        fitView({
+          nodes: [{ id: aiMessage.id }],
+          duration: 800,
+          padding: 0.5,
+        })
+      }, 100)
     } catch (error) {
       console.error('AI Error:', error)
       alert(error instanceof Error ? error.message : 'Failed to get AI response')
@@ -166,27 +182,35 @@ function CanvasInner() {
     addMessage,
     createConversation,
     setLoading,
+    selectConversation,
+    fitView,
   ])
 
   const handleSend = useCallback(async (content: string) => {
-    // Find the last assistant node or use selected node
-    const lastAssistant = [...messageNodes]
-      .reverse()
-      .find((n) => n.role === 'assistant')
+    if (!currentConversationId) {
+      // No conversation yet, start at root
+      await sendMessageFromNode(content, null, { x: 0, y: 0 })
+      return
+    }
+
+    // Find the most recent assistant node from DB (not store, to avoid timing issues)
+    const messages = await db.messages
+      .where('conversationId')
+      .equals(currentConversationId)
+      .toArray()
+
+    const lastAssistant = messages
+      .filter((n) => n.role === 'assistant')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
 
     const parentId = selectedNodeId || lastAssistant?.id || null
+
     const position = parentId
       ? getChildPosition(parentId)
       : { x: 0, y: 0 }
 
     await sendMessageFromNode(content, parentId, position)
-  }, [messageNodes, selectedNodeId, getChildPosition, sendMessageFromNode])
-
-  const handleBranchSubmit = useCallback(async (content: string) => {
-    if (!branchState) return
-    await sendMessageFromNode(content, branchState.nodeId, branchState.position)
-    setBranchState(null)
-  }, [branchState, sendMessageFromNode])
+  }, [currentConversationId, selectedNodeId, getChildPosition, sendMessageFromNode])
 
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -195,27 +219,9 @@ function CanvasInner() {
     [selectNode]
   )
 
-  const handleAutoLayout = useCallback(async () => {
-    if (!currentConversationId || messageNodes.length === 0) return
-
-    setIsLayouting(true)
-    try {
-      const positions = autoLayout(messageNodes)
-
-      // Update positions in database
-      for (const [id, pos] of positions) {
-        await db.messages.update(id, { position: pos })
-      }
-
-      // Reload to refresh view
-      await selectConversation(currentConversationId)
-    } catch (error) {
-      console.error('Auto-layout error:', error)
-      alert('Failed to apply auto-layout')
-    } finally {
-      setIsLayouting(false)
-    }
-  }, [messageNodes, currentConversationId, selectConversation])
+  const handlePaneClick = useCallback(() => {
+    // Don't clear selection on pane click (minimap navigation, etc)
+  }, [])
 
   return (
     <div className="relative flex h-full flex-col">
@@ -226,34 +232,24 @@ function CanvasInner() {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onNodeClick={handleNodeClick}
+          onPaneClick={handlePaneClick}
           nodeTypes={nodeTypes}
           fitView
+          nodesFocusable={false}
+          elementsSelectable={true}
+          selectNodesOnDrag={false}
         >
           <Background />
           <Controls />
-          <MiniMap />
-          <Panel position="top-right" className="m-2">
-            <Button
-              onClick={handleAutoLayout}
-              disabled={isLayouting || messageNodes.length === 0}
-              variant="secondary"
-              size="sm"
-              className="shadow-lg"
-            >
-              <Network className="mr-2 h-4 w-4" />
-              Auto-Layout
-            </Button>
-          </Panel>
+          <MiniMap
+            zoomable
+            pannable
+            className="!bg-muted"
+            maskClassName="!fill-primary/20"
+            nodeClassName="!fill-muted-foreground !stroke-border"
+          />
         </ReactFlow>
       </div>
-
-      {branchState && (
-        <InlineInput
-          position={branchState.position}
-          onSubmit={handleBranchSubmit}
-          onCancel={() => setBranchState(null)}
-        />
-      )}
 
       <MessageInput
         onSend={handleSend}
