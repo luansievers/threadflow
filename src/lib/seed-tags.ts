@@ -8,22 +8,37 @@ const DEFAULT_TAGS: Omit<Tag, 'id' | 'createdAt'>[] = [
   { name: 'Approved', color: '#3b82f6', isDefault: true },
 ]
 
+let seeding = false
+let seeded = false
+
 export async function seedDefaultTags(): Promise<void> {
+  // Prevent concurrent executions
+  if (seeding || seeded) return
+  seeding = true
+
   try {
     const allTags = await db.tags.toArray()
     const existingDefaultTags = allTags.filter((tag) => tag.isDefault)
 
-    if (existingDefaultTags.length === 0) {
-      const tagsToInsert: Tag[] = DEFAULT_TAGS.map((tag) => ({
+    // Check if we have all default tags by name
+    const existingNames = new Set(existingDefaultTags.map((t) => t.name))
+    const missingTags = DEFAULT_TAGS.filter((tag) => !existingNames.has(tag.name))
+
+    if (missingTags.length > 0) {
+      const tagsToInsert: Tag[] = missingTags.map((tag) => ({
         ...tag,
         id: crypto.randomUUID(),
         createdAt: new Date(),
       }))
 
       await db.tags.bulkAdd(tagsToInsert)
-      console.log('Default tags seeded successfully')
+      console.log(`Seeded ${tagsToInsert.length} default tags`)
     }
+
+    seeded = true
   } catch (error) {
     console.error('Error seeding default tags:', error)
+  } finally {
+    seeding = false
   }
 }

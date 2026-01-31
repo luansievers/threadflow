@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Canvas } from '@/components/canvas/Canvas'
 import { Header } from '@/components/layout/Header'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -16,14 +16,19 @@ function App() {
   const { loadTags } = useTagStore()
   const { theme, sidebarOpen } = useUIStore()
   const { searchOpen, setSearchOpen } = useKeyboardShortcuts()
+  const initialized = useRef(false)
 
   useEffect(() => {
+    if (initialized.current) return
+    initialized.current = true
+
     const initializeApp = async () => {
       await seedDefaultTags()
       await Promise.all([loadConversations(), loadTags()])
     }
     initializeApp()
-  }, [loadConversations, loadTags])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
