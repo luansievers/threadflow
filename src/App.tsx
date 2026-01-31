@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { Canvas } from '@/components/canvas/Canvas'
 import { Header } from '@/components/layout/Header'
+import { Sidebar } from '@/components/layout/Sidebar'
 import { useConversationStore } from '@/store/conversation-store'
 import { useUIStore } from '@/store/ui-store'
 import { cn } from '@/lib/utils'
 
 function App() {
   const { loadConversations } = useConversationStore()
-  const { theme } = useUIStore()
+  const { theme, sidebarOpen } = useUIStore()
 
   useEffect(() => {
     loadConversations()
@@ -20,9 +21,12 @@ function App() {
   return (
     <div className={cn('flex h-screen flex-col bg-background text-foreground')}>
       <Header />
-      <main className="flex-1 overflow-hidden">
-        <Canvas />
-      </main>
+      <div className="flex flex-1 overflow-hidden">
+        {sidebarOpen && <Sidebar />}
+        <main className="flex-1 overflow-hidden">
+          <Canvas />
+        </main>
+      </div>
     </div>
   )
 }
