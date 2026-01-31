@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { useConversationStore } from '@/store/conversation-store'
 import { useUIStore } from '@/store/ui-store'
 import { useTagStore } from '@/store/tag-store'
+import { useAlertDialog } from '@/hooks/useAlertDialog'
 import { exportAllConversations, importConversations, downloadJson } from '@/lib/export'
 import { CreateTagDialog } from '@/components/tags/CreateTagDialog'
 import { db } from '@/lib/db'
@@ -133,6 +134,7 @@ export function SettingsModal() {
   const { loadConversations } = useConversationStore()
   const { theme, setTheme } = useUIStore()
   const { tags, deleteTag, updateTag, reorderTags } = useTagStore()
+  const { alert, confirm } = useAlertDialog()
   const [localOpenAI, setLocalOpenAI] = useState(openaiKey)
   const [localAnthropic, setLocalAnthropic] = useState(anthropicKey)
   const [open, setOpen] = useState(false)
@@ -171,7 +173,7 @@ export function SettingsModal() {
       const data = await exportAllConversations()
       downloadJson(data, `threadflow-export-${Date.now()}.json`)
     } catch (error) {
-      alert('Failed to export')
+      alert('Export Failed', 'Could not export conversations. Please try again.')
     }
   }
 
@@ -183,9 +185,9 @@ export function SettingsModal() {
       const text = await file.text()
       const count = await importConversations(text)
       await loadConversations()
-      alert(`Imported ${count} conversation(s)`)
+      alert('Import Successful', `Imported ${count} conversation(s) successfully.`)
     } catch (error) {
-      alert('Failed to import: invalid file')
+      alert('Import Failed', 'Invalid file format. Please select a valid export file.')
     }
 
     e.target.value = ''
@@ -216,19 +218,27 @@ export function SettingsModal() {
     const usageCount = await db.messages.where('tagId').equals(tagId).count()
 
     if (usageCount > 0) {
-      const confirmed = confirm(
-        `Tag "${tagName}" is used in ${usageCount} node${usageCount === 1 ? '' : 's'}. Delete tag and remove from all nodes?`
+      confirm(
+        'Delete Tag',
+        `Tag "${tagName}" is used in ${usageCount} node${usageCount === 1 ? '' : 's'}. Delete tag and remove from all nodes?`,
+        async () => {
+          await db.messages.where('tagId').equals(tagId).modify({ tagId: null })
+          await deleteTag(tagId)
+        },
+        'Delete',
+        'Cancel'
       )
-      if (!confirmed) return
-
-      // Remove tag from all nodes
-      await db.messages.where('tagId').equals(tagId).modify({ tagId: null })
     } else {
-      const confirmed = confirm(`Delete tag "${tagName}"?`)
-      if (!confirmed) return
+      confirm(
+        'Delete Tag',
+        `Delete tag "${tagName}"?`,
+        async () => {
+          await deleteTag(tagId)
+        },
+        'Delete',
+        'Cancel'
+      )
     }
-
-    await deleteTag(tagId)
   }
 
   const handleDragEnd = (event: DragEndEvent) => {

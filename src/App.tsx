@@ -7,6 +7,7 @@ import { useConversationStore } from '@/store/conversation-store'
 import { useTagStore } from '@/store/tag-store'
 import { useUIStore } from '@/store/ui-store'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { AlertDialogProvider } from '@/hooks/useAlertDialog'
 import { seedDefaultTags } from '@/lib/seed-tags'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +39,7 @@ function App() {
         </main>
       </div>
       <SearchModal open={searchOpen} onOpenChange={setSearchOpen} />
+      <AlertDialogProvider />
     </div>
   )
 }

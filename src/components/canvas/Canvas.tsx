@@ -19,6 +19,7 @@ import { TagPicker } from '@/components/tags/TagPicker'
 import { CreateTagDialog } from '@/components/tags/CreateTagDialog'
 import { useConversationStore } from '@/store/conversation-store'
 import { useSettingsStore } from '@/store/settings-store'
+import { useAlertDialog } from '@/hooks/useAlertDialog'
 import { sendAIMessage, buildChatHistory } from '@/lib/ai'
 import { autoLayout } from '@/lib/layout'
 import { db } from '@/lib/db'
@@ -45,6 +46,7 @@ function CanvasInner() {
 
   const { openaiKey, anthropicKey } = useSettingsStore()
   const { fitView } = useReactFlow()
+  const { alert, confirm } = useAlertDialog()
 
   const [branchingNodeId, setBranchingNodeId] = useState<string | null>(null)
   const [tagPickerNodeId, setTagPickerNodeId] = useState<string | null>(null)
@@ -95,7 +97,10 @@ function CanvasInner() {
       : openaiKey
 
     if (!apiKey) {
-      alert(`Please set your ${selectedModel.startsWith('claude') ? 'Anthropic' : 'OpenAI'} API key in settings`)
+      alert(
+        'API Key Required',
+        `Please set your ${selectedModel.startsWith('claude') ? 'Anthropic' : 'OpenAI'} API key in settings`
+      )
       return
     }
 
@@ -159,7 +164,7 @@ function CanvasInner() {
       }, 100)
     } catch (error) {
       console.error('AI Error:', error)
-      alert(error instanceof Error ? error.message : 'Failed to get AI response')
+      alert('AI Error', error instanceof Error ? error.message : 'Failed to get AI response')
     } finally {
       setLoading(false)
     }
@@ -195,22 +200,25 @@ function CanvasInner() {
     if (!node) return
 
     const hasChildren = messageNodes.some((n) => n.parentId === nodeId)
-    let affectedIds: string[]
-    if (hasChildren) {
-      const includeDescendants = confirm(
-        'Remove tag from this node only or including descendants?\n\nClick OK to include descendants, Cancel for this node only.'
-      )
-      affectedIds = await removeTag(nodeId, includeDescendants)
-    } else {
-      affectedIds = await removeTag(nodeId)
-    }
 
-    // Animate affected nodes
-    if (affectedIds.length > 1) {
-      setHighlightedNodeIds(new Set(affectedIds))
-      setTimeout(() => setHighlightedNodeIds(new Set()), 800)
+    if (hasChildren) {
+      confirm(
+        'Remove Tag',
+        'Remove tag from this node only or including descendants?',
+        async () => {
+          const affectedIds = await removeTag(nodeId, true)
+          if (affectedIds.length > 1) {
+            setHighlightedNodeIds(new Set(affectedIds))
+            setTimeout(() => setHighlightedNodeIds(new Set()), 800)
+          }
+        },
+        'Include descendants',
+        'This node only'
+      )
+    } else {
+      await removeTag(nodeId)
     }
-  }, [messageNodes, removeTag])
+  }, [messageNodes, removeTag, confirm])
 
   const handleSelectTag = useCallback(async (tagId: string, applyToDescendants: boolean) => {
     if (!tagPickerNodeId) return

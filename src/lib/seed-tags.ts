@@ -10,9 +10,10 @@ const DEFAULT_TAGS: Omit<Tag, 'id' | 'createdAt'>[] = [
 
 export async function seedDefaultTags(): Promise<void> {
   try {
-    const existingTags = await db.tags.where('isDefault').equals(1).toArray()
+    const allTags = await db.tags.toArray()
+    const existingDefaultTags = allTags.filter((tag) => tag.isDefault)
 
-    if (existingTags.length === 0) {
+    if (existingDefaultTags.length === 0) {
       const tagsToInsert: Tag[] = DEFAULT_TAGS.map((tag) => ({
         ...tag,
         id: crypto.randomUUID(),
