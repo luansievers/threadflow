@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useEffect } from 'react'
+import { useCallback, useMemo, useEffect, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -6,6 +6,7 @@ import {
   MiniMap,
   useNodesState,
   useEdgesState,
+  ReactFlowProvider,
   type Node,
   type Edge,
 } from '@xyflow/react'
@@ -13,6 +14,7 @@ import '@xyflow/react/dist/style.css'
 
 import { MessageNode } from './MessageNode'
 import { MessageInput } from '@/components/chat/MessageInput'
+import { InlineInput } from './InlineInput'
 import { useConversationStore } from '@/store/conversation-store'
 import { useSettingsStore } from '@/store/settings-store'
 import { sendAIMessage, buildChatHistory } from '@/lib/ai'
@@ -21,7 +23,12 @@ const nodeTypes = {
   message: MessageNode,
 }
 
-export function Canvas() {
+interface BranchState {
+  nodeId: string
+  position: { x: number; y: number }
+}
+
+function CanvasInner() {
   const {
     nodes: messageNodes,
     currentConversationId,
@@ -35,15 +42,22 @@ export function Canvas() {
   } = useConversationStore()
 
   const { openaiKey } = useSettingsStore()
+  const [branchState, setBranchState] = useState<BranchState | null>(null)
 
-  // Handle branch button click on assistant node
-  const handleBranch = useCallback((nodeId: string) => {
-    // Select the node to branch from
-    selectNode(nodeId)
-    // Focus on the input (user can type new message)
-    const input = document.querySelector('input[placeholder*="Type"]') as HTMLInputElement
-    input?.focus()
-  }, [selectNode])
+  // Calculate next position for a child node
+  const getChildPosition = useCallback((parentId: string) => {
+    const parent = messageNodes.find((n) => n.id === parentId)
+    if (!parent) return { x: 0, y: 0 }
+
+    // Count existing children to offset Y
+    const siblings = messageNodes.filter((n) => n.parentId === parentId)
+    const yOffset = siblings.length * 150
+
+    return {
+      x: parent.position.x + 500,
+      y: parent.position.y + yOffset,
+    }
+  }, [messageNodes])
 
   // Convert message nodes to React Flow nodes
   const flowNodes = useMemo(() => {
@@ -55,11 +69,16 @@ export function Canvas() {
         role: node.role,
         content: node.content,
         model: node.model,
-        onBranch: node.role === 'assistant' ? () => handleBranch(node.id) : undefined,
+        onBranch: node.role === 'assistant'
+          ? () => {
+              const pos = getChildPosition(node.id)
+              setBranchState({ nodeId: node.id, position: pos })
+            }
+          : undefined,
       },
       selected: node.id === selectedNodeId,
     }))
-  }, [messageNodes, selectedNodeId, handleBranch])
+  }, [messageNodes, selectedNodeId, getChildPosition])
 
   // Build edges from parent relationships
   const flowEdges = useMemo<Edge[]>(() => {
@@ -81,7 +100,11 @@ export function Canvas() {
     setEdges(flowEdges)
   }, [flowNodes, flowEdges, setNodes, setEdges])
 
-  const handleSend = useCallback(async (content: string) => {
+  const sendMessageFromNode = useCallback(async (
+    content: string,
+    parentNodeId: string | null,
+    position: { x: number; y: number }
+  ) => {
     if (!openaiKey) {
       alert('Please set your OpenAI API key in settings')
       return
@@ -92,18 +115,13 @@ export function Canvas() {
       conversationId = await createConversation()
     }
 
-    // Find the last node to get position
-    const lastNode = messageNodes[messageNodes.length - 1]
-    const newX = lastNode ? lastNode.position.x + 500 : 0
-    const newY = lastNode ? lastNode.position.y : 0
-
     // Add user message
     const userMessage = await addMessage({
       conversationId,
-      parentId: selectedNodeId || (lastNode?.id ?? null),
+      parentId: parentNodeId,
       role: 'user',
       content,
-      position: { x: newX, y: newY },
+      position,
     })
 
     setLoading(true)
@@ -120,7 +138,7 @@ export function Canvas() {
         role: 'assistant',
         content: response.content,
         model: response.model,
-        position: { x: newX + 500, y: newY },
+        position: { x: position.x + 500, y: position.y },
       })
     } catch (error) {
       console.error('AI Error:', error)
@@ -132,12 +150,31 @@ export function Canvas() {
     openaiKey,
     currentConversationId,
     messageNodes,
-    selectedNodeId,
     selectedModel,
     addMessage,
     createConversation,
     setLoading,
   ])
+
+  const handleSend = useCallback(async (content: string) => {
+    // Find the last assistant node or use selected node
+    const lastAssistant = [...messageNodes]
+      .reverse()
+      .find((n) => n.role === 'assistant')
+
+    const parentId = selectedNodeId || lastAssistant?.id || null
+    const position = parentId
+      ? getChildPosition(parentId)
+      : { x: 0, y: 0 }
+
+    await sendMessageFromNode(content, parentId, position)
+  }, [messageNodes, selectedNodeId, getChildPosition, sendMessageFromNode])
+
+  const handleBranchSubmit = useCallback(async (content: string) => {
+    if (!branchState) return
+    await sendMessageFromNode(content, branchState.nodeId, branchState.position)
+    setBranchState(null)
+  }, [branchState, sendMessageFromNode])
 
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
@@ -147,7 +184,7 @@ export function Canvas() {
   )
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       <div className="flex-1">
         <ReactFlow
           nodes={nodes}
@@ -163,11 +200,28 @@ export function Canvas() {
           <MiniMap />
         </ReactFlow>
       </div>
+
+      {branchState && (
+        <InlineInput
+          position={branchState.position}
+          onSubmit={handleBranchSubmit}
+          onCancel={() => setBranchState(null)}
+        />
+      )}
+
       <MessageInput
         onSend={handleSend}
         disabled={isLoading}
         placeholder={isLoading ? 'Waiting for response...' : 'Type a message...'}
       />
     </div>
+  )
+}
+
+export function Canvas() {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner />
+    </ReactFlowProvider>
   )
 }
