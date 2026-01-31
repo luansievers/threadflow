@@ -4,18 +4,25 @@ import { Header } from '@/components/layout/Header'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { SearchModal } from '@/components/search/SearchModal'
 import { useConversationStore } from '@/store/conversation-store'
+import { useTagStore } from '@/store/tag-store'
 import { useUIStore } from '@/store/ui-store'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { seedDefaultTags } from '@/lib/seed-tags'
 import { cn } from '@/lib/utils'
 
 function App() {
   const { loadConversations } = useConversationStore()
+  const { loadTags } = useTagStore()
   const { theme, sidebarOpen } = useUIStore()
   const { searchOpen, setSearchOpen } = useKeyboardShortcuts()
 
   useEffect(() => {
-    loadConversations()
-  }, [loadConversations])
+    const initializeApp = async () => {
+      await seedDefaultTags()
+      await Promise.all([loadConversations(), loadTags()])
+    }
+    initializeApp()
+  }, [loadConversations, loadTags])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')

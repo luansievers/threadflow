@@ -15,6 +15,8 @@ import '@xyflow/react/dist/style.css'
 
 import { MessageNode } from './MessageNode'
 import { MessageInput } from '@/components/chat/MessageInput'
+import { TagPicker } from '@/components/tags/TagPicker'
+import { CreateTagDialog } from '@/components/tags/CreateTagDialog'
 import { useConversationStore } from '@/store/conversation-store'
 import { useSettingsStore } from '@/store/settings-store'
 import { sendAIMessage, buildChatHistory } from '@/lib/ai'
@@ -37,12 +39,36 @@ function CanvasInner() {
     setLoading,
     createConversation,
     selectConversation,
+    applyTag,
+    removeTag,
   } = useConversationStore()
 
   const { openaiKey, anthropicKey } = useSettingsStore()
   const { fitView } = useReactFlow()
 
   const [branchingNodeId, setBranchingNodeId] = useState<string | null>(null)
+  const [tagPickerNodeId, setTagPickerNodeId] = useState<string | null>(null)
+  const [createTagDialogOpen, setCreateTagDialogOpen] = useState(false)
+  const [pendingTagNodeId, setPendingTagNodeId] = useState<string | null>(null)
+  const [highlightedNodeIds, setHighlightedNodeIds] = useState<Set<string>>(new Set())
+
+  // Keyboard shortcut: T to open tag picker
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+          return
+        }
+        if (selectedNodeId) {
+          e.preventDefault()
+          setTagPickerNodeId(selectedNodeId)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedNodeId])
 
   // Calculate next position for a child node
   const getChildPosition = useCallback((parentId: string) => {
@@ -160,6 +186,57 @@ function CanvasInner() {
     setBranchingNodeId(null)
   }, [])
 
+  const handleTagClick = useCallback((nodeId: string) => {
+    setTagPickerNodeId(nodeId)
+  }, [])
+
+  const handleRemoveTag = useCallback(async (nodeId: string) => {
+    const node = messageNodes.find((n) => n.id === nodeId)
+    if (!node) return
+
+    const hasChildren = messageNodes.some((n) => n.parentId === nodeId)
+    let affectedIds: string[]
+    if (hasChildren) {
+      const includeDescendants = confirm(
+        'Remove tag from this node only or including descendants?\n\nClick OK to include descendants, Cancel for this node only.'
+      )
+      affectedIds = await removeTag(nodeId, includeDescendants)
+    } else {
+      affectedIds = await removeTag(nodeId)
+    }
+
+    // Animate affected nodes
+    if (affectedIds.length > 1) {
+      setHighlightedNodeIds(new Set(affectedIds))
+      setTimeout(() => setHighlightedNodeIds(new Set()), 800)
+    }
+  }, [messageNodes, removeTag])
+
+  const handleSelectTag = useCallback(async (tagId: string, applyToDescendants: boolean) => {
+    if (!tagPickerNodeId) return
+    const affectedIds = await applyTag(tagPickerNodeId, tagId, applyToDescendants)
+    setTagPickerNodeId(null)
+
+    // Animate affected nodes
+    if (affectedIds.length > 1) {
+      setHighlightedNodeIds(new Set(affectedIds))
+      setTimeout(() => setHighlightedNodeIds(new Set()), 800)
+    }
+  }, [tagPickerNodeId, applyTag])
+
+  const handleCreateTag = useCallback(() => {
+    setPendingTagNodeId(tagPickerNodeId)
+    setTagPickerNodeId(null)
+    setCreateTagDialogOpen(true)
+  }, [tagPickerNodeId])
+
+  const handleTagCreated = useCallback(async (tagId: string) => {
+    if (pendingTagNodeId) {
+      await applyTag(pendingTagNodeId, tagId, false)
+      setPendingTagNodeId(null)
+    }
+  }, [pendingTagNodeId, applyTag])
+
   // Convert message nodes to React Flow nodes
   const flowNodes = useMemo(() => {
     // Find the last user node (most recent by createdAt)
@@ -177,7 +254,9 @@ function CanvasInner() {
         role: node.role,
         content: node.content,
         model: node.model,
+        tagId: node.tagId,
         isWaitingResponse: isLoading && node.id === lastUserNode?.id,
+        isHighlighted: highlightedNodeIds.has(node.id),
         onSelect: node.role === 'assistant'
           ? () => {
               selectNode(node.id)
@@ -188,11 +267,13 @@ function CanvasInner() {
           ? (content: string) => handleBranch(node.id, content)
           : undefined,
         onCancelBranch: handleCancelBranch,
+        onTagClick: () => handleTagClick(node.id),
+        onRemoveTag: () => handleRemoveTag(node.id),
         showBranchInput: node.id === branchingNodeId,
       },
       selected: node.id === selectedNodeId,
     }))
-  }, [messageNodes, selectedNodeId, branchingNodeId, isLoading, selectNode, handleBranch, handleCancelBranch])
+  }, [messageNodes, selectedNodeId, branchingNodeId, isLoading, highlightedNodeIds, selectNode, handleBranch, handleCancelBranch, handleTagClick, handleRemoveTag])
 
   // Build edges from parent relationships
   const flowEdges = useMemo<Edge[]>(() => {
@@ -273,7 +354,6 @@ function CanvasInner() {
             zoomable
             pannable
             className="!bg-muted"
-            maskClassName="!fill-primary/20"
             nodeClassName="!fill-muted-foreground !stroke-border"
           />
         </ReactFlow>
@@ -283,6 +363,28 @@ function CanvasInner() {
         onSend={handleSend}
         disabled={isLoading}
         placeholder={isLoading ? 'Waiting for response...' : 'Type a message...'}
+      />
+
+      {tagPickerNodeId && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setTagPickerNodeId(null)}
+          />
+          <div className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2">
+            <TagPicker
+              currentTagId={messageNodes.find((n) => n.id === tagPickerNodeId)?.tagId}
+              onSelectTag={handleSelectTag}
+              onCreateTag={handleCreateTag}
+            />
+          </div>
+        </>
+      )}
+
+      <CreateTagDialog
+        open={createTagDialogOpen}
+        onOpenChange={setCreateTagDialogOpen}
+        onTagCreated={handleTagCreated}
       />
     </div>
   )

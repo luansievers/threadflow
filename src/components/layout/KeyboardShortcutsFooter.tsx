@@ -12,6 +12,7 @@ export function KeyboardShortcutsFooter() {
     { label: 'New chat', keys: `${modKey}J` },
     { label: 'Toggle menu', keys: `${modKey}/` },
     { label: 'Search', keys: `${modKey}K` },
+    { label: 'Add tag', keys: 'T' },
   ]
 
   return (

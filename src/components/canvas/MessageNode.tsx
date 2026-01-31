@@ -1,18 +1,25 @@
 import { memo, useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { cn } from '@/lib/utils'
-import { Plus, SendHorizonal, X, Loader2 } from 'lucide-react'
+import { Plus, SendHorizonal, X as XIcon, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { useTagStore } from '@/store/tag-store'
+import { getTextColorForBackground } from '@/lib/color-utils'
 
 export interface MessageNodeData {
   role: 'user' | 'assistant'
   content: string
   model?: string
+  tagId?: string | null
   isWaitingResponse?: boolean
+  isHighlighted?: boolean
   onSelect?: () => void
   onBranch?: (content: string) => void
   onCancelBranch?: () => void
+  onRemoveTag?: () => void
+  onTagClick?: () => void
   showBranchInput?: boolean
 }
 
@@ -27,9 +34,11 @@ export const MessageNode = memo(function MessageNode({
   const [hovered, setHovered] = useState(false)
   const [branchInput, setBranchInput] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const { tags } = useTagStore()
 
   const isUser = data.role === 'user'
   const isAssistant = data.role === 'assistant'
+  const tag = data.tagId ? tags.find((t) => t.id === data.tagId) : null
 
   useEffect(() => {
     if (data.showBranchInput) {
@@ -59,12 +68,15 @@ export const MessageNode = memo(function MessageNode({
     <div className="flex flex-col gap-2">
       <div
         className={cn(
-          'relative max-w-[400px] rounded-lg border p-3 shadow-sm transition-all',
+          'relative max-w-[400px] rounded-lg p-3 shadow-sm transition-all',
+          tag ? 'border-2' : 'border',
           isUser
             ? 'border-blue-500 bg-blue-500/10'
             : 'border-green-500 bg-green-500/10',
-          selected && 'ring-4 ring-primary ring-offset-2 shadow-lg shadow-primary/50'
+          selected && 'ring-4 ring-primary ring-offset-2 shadow-lg shadow-primary/50',
+          data.isHighlighted && 'animate-pulse ring-2 ring-yellow-400'
         )}
+        style={tag ? { borderColor: tag.color } : undefined}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -73,6 +85,31 @@ export const MessageNode = memo(function MessageNode({
           position={Position.Left}
           className="!bg-muted-foreground"
         />
+
+        {tag && (
+          <Badge
+            className="group absolute -top-2 right-2 cursor-pointer border-none px-2 py-0.5 text-xs transition-all hover:opacity-80"
+            style={{
+              backgroundColor: tag.color,
+              color: getTextColorForBackground(tag.color),
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              data.onTagClick?.()
+            }}
+          >
+            {tag.name}
+            <button
+              className="ml-1 inline-flex items-center opacity-70 hover:opacity-100"
+              onClick={(e) => {
+                e.stopPropagation()
+                data.onRemoveTag?.()
+              }}
+            >
+              <XIcon className="h-3 w-3" />
+            </button>
+          </Badge>
+        )}
 
         <div className="mb-1 flex items-center gap-2">
           <span className={cn(
@@ -143,7 +180,7 @@ export const MessageNode = memo(function MessageNode({
               setBranchInput('')
             }}
           >
-            <X className="h-4 w-4" />
+            <XIcon className="h-4 w-4" />
           </Button>
         </div>
       )}

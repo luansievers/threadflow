@@ -21,6 +21,10 @@ interface ConversationState {
   selectNode: (id: string | null) => void
   setModel: (model: AIModel) => void
   setLoading: (loading: boolean) => void
+
+  // Tag operations
+  applyTag: (nodeId: string, tagId: string, applyToDescendants?: boolean) => Promise<string[]>
+  removeTag: (nodeId: string, removeFromDescendants?: boolean) => Promise<string[]>
 }
 
 export const useConversationStore = create<ConversationState>((set) => ({
@@ -109,4 +113,70 @@ export const useConversationStore = create<ConversationState>((set) => ({
   selectNode: (id) => set({ selectedNodeId: id }),
   setModel: (model) => set({ selectedModel: model }),
   setLoading: (loading) => set({ isLoading: loading }),
+
+  applyTag: async (nodeId, tagId, applyToDescendants = false) => {
+    if (!applyToDescendants) {
+      await db.messages.update(nodeId, { tagId })
+      set((state) => ({
+        nodes: state.nodes.map((node) => (node.id === nodeId ? { ...node, tagId } : node)),
+      }))
+      return [nodeId]
+    }
+
+    // Get all descendant nodes
+    const state = useConversationStore.getState()
+    const getDescendants = (id: string): string[] => {
+      const children = state.nodes.filter((n) => n.parentId === id)
+      return [
+        ...children.map((c) => c.id),
+        ...children.flatMap((c) => getDescendants(c.id)),
+      ]
+    }
+
+    const nodeIds = [nodeId, ...getDescendants(nodeId)]
+
+    // Bulk update in database
+    await Promise.all(nodeIds.map((id) => db.messages.update(id, { tagId })))
+
+    // Update state
+    set((state) => ({
+      nodes: state.nodes.map((node) => (nodeIds.includes(node.id) ? { ...node, tagId } : node)),
+    }))
+
+    return nodeIds
+  },
+
+  removeTag: async (nodeId, removeFromDescendants = false) => {
+    if (!removeFromDescendants) {
+      await db.messages.update(nodeId, { tagId: null })
+      set((state) => ({
+        nodes: state.nodes.map((node) => (node.id === nodeId ? { ...node, tagId: null } : node)),
+      }))
+      return [nodeId]
+    }
+
+    // Get all descendant nodes
+    const state = useConversationStore.getState()
+    const getDescendants = (id: string): string[] => {
+      const children = state.nodes.filter((n) => n.parentId === id)
+      return [
+        ...children.map((c) => c.id),
+        ...children.flatMap((c) => getDescendants(c.id)),
+      ]
+    }
+
+    const nodeIds = [nodeId, ...getDescendants(nodeId)]
+
+    // Bulk update in database
+    await Promise.all(nodeIds.map((id) => db.messages.update(id, { tagId: null })))
+
+    // Update state
+    set((state) => ({
+      nodes: state.nodes.map((node) =>
+        nodeIds.includes(node.id) ? { ...node, tagId: null } : node
+      ),
+    }))
+
+    return nodeIds
+  },
 }))
