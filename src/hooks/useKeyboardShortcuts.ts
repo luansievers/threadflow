@@ -8,8 +8,8 @@ export function useKeyboardShortcuts() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Cmd/Ctrl + Alt + N: New conversation
-      if ((e.metaKey || e.ctrlKey) && e.altKey && e.key === 'n') {
+      // Cmd/Ctrl + J: New conversation
+      if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
         e.preventDefault()
         createConversation()
       }
