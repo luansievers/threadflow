@@ -341,9 +341,6 @@ function CanvasInner() {
     [selectNode]
   )
 
-  const handlePaneClick = useCallback(() => {
-    // Don't clear selection on pane click (minimap navigation, etc)
-  }, [])
 
   return (
     <div className="relative flex h-full flex-col">
@@ -354,7 +351,6 @@ function CanvasInner() {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onNodeClick={handleNodeClick}
-          onPaneClick={handlePaneClick}
           nodeTypes={nodeTypes}
           fitView
           nodesFocusable={false}

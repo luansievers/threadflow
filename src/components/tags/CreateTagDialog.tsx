@@ -48,7 +48,6 @@ export function CreateTagDialog({ open, onOpenChange, onTagCreated }: CreateTagD
     const trimmedName = name.trim()
     if (!trimmedName) return
 
-    const finalColor = customColor || color
     const tag = await createTag(trimmedName, finalColor)
     onTagCreated?.(tag.id)
     handleClose()
@@ -61,9 +60,9 @@ export function CreateTagDialog({ open, onOpenChange, onTagCreated }: CreateTagD
     onOpenChange(false)
   }
 
+  const finalColor = customColor || color
   const nameExists = tags.some((tag) => tag.name.toLowerCase() === name.trim().toLowerCase())
   const isValidHex = customColor ? /^#[0-9A-F]{6}$/i.test(customColor) : true
-  const finalColor = customColor || color
   const showContrastWarning = isValidHex && !meetsWCAGAA(finalColor, '#ffffff')
   const contrastRatio = isValidHex ? getContrastRatio(finalColor, '#ffffff') : 0
   const similarTag = isValidHex ? findSimilarColor(finalColor, tags) : null

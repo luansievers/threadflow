@@ -3,11 +3,33 @@ import { Plus, Tag as TagIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTagStore } from '@/store/tag-store'
 import { cn } from '@/lib/utils'
+import type { Tag } from '@/types'
 
 interface TagPickerProps {
   onSelectTag: (tagId: string, applyToDescendants: boolean) => void
   onCreateTag: () => void
   currentTagId?: string | null
+}
+
+interface TagButtonProps {
+  tag: Tag
+  isSelected: boolean
+  onClick: () => void
+}
+
+function TagButton({ tag, isSelected, onClick }: TagButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent',
+        isSelected && 'bg-accent'
+      )}
+    >
+      <div className="h-3 w-3 rounded-full" style={{ backgroundColor: tag.color }} />
+      <span>{tag.name}</span>
+    </button>
+  )
 }
 
 export function TagPicker({ onSelectTag, onCreateTag, currentTagId }: TagPickerProps) {
@@ -28,40 +50,24 @@ export function TagPicker({ onSelectTag, onCreateTag, currentTagId }: TagPickerP
         {defaultTags.length > 0 && (
           <>
             {defaultTags.map((tag) => (
-              <button
+              <TagButton
                 key={tag.id}
+                tag={tag}
+                isSelected={currentTagId === tag.id}
                 onClick={() => onSelectTag(tag.id, applyToDescendants)}
-                className={cn(
-                  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent',
-                  currentTagId === tag.id && 'bg-accent'
-                )}
-              >
-                <div
-                  className="h-3 w-3 rounded-full"
-                  style={{ backgroundColor: tag.color }}
-                />
-                <span>{tag.name}</span>
-              </button>
+              />
             ))}
             {customTags.length > 0 && <div className="my-2 border-t" />}
           </>
         )}
 
         {customTags.map((tag) => (
-          <button
+          <TagButton
             key={tag.id}
+            tag={tag}
+            isSelected={currentTagId === tag.id}
             onClick={() => onSelectTag(tag.id, applyToDescendants)}
-            className={cn(
-              'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent',
-              currentTagId === tag.id && 'bg-accent'
-            )}
-          >
-            <div
-              className="h-3 w-3 rounded-full"
-              style={{ backgroundColor: tag.color }}
-            />
-            <span>{tag.name}</span>
-          </button>
+          />
         ))}
       </div>
 
