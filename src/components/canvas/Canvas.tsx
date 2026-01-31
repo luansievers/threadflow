@@ -205,6 +205,7 @@ function CanvasInner() {
       confirm(
         'Remove Tag',
         'Remove tag from this node only or including descendants?',
+        // onConfirm: Include descendants
         async () => {
           const affectedIds = await removeTag(nodeId, true)
           if (affectedIds.length > 1) {
@@ -213,7 +214,11 @@ function CanvasInner() {
           }
         },
         'Include descendants',
-        'This node only'
+        'This node only',
+        // onCancel: This node only
+        async () => {
+          await removeTag(nodeId, false)
+        }
       )
     } else {
       await removeTag(nodeId)

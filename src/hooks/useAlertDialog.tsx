@@ -28,7 +28,8 @@ interface AlertState {
     description: string,
     onConfirm: () => void,
     confirmText?: string,
-    cancelText?: string
+    cancelText?: string,
+    onCancel?: () => void
   ) => void
   close: () => void
 }
@@ -49,7 +50,7 @@ export const useAlertDialogStore = create<AlertState>((set) => ({
     })
   },
 
-  confirm: (title, description, onConfirm, confirmText = 'Confirm', cancelText = 'Cancel') => {
+  confirm: (title, description, onConfirm, confirmText = 'Confirm', cancelText = 'Cancel', onCancel) => {
     set({
       isOpen: true,
       config: {
@@ -61,7 +62,12 @@ export const useAlertDialogStore = create<AlertState>((set) => ({
           onConfirm()
           set({ isOpen: false })
         },
-        onCancel: () => set({ isOpen: false }),
+        onCancel: onCancel
+          ? () => {
+              onCancel()
+              set({ isOpen: false })
+            }
+          : () => set({ isOpen: false }),
       },
     })
   },
