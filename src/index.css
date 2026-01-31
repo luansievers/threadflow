@@ -123,3 +123,32 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* React Flow dark mode support */
+.dark .react-flow__minimap {
+  background-color: hsl(var(--muted));
+}
+
+.dark .react-flow__minimap-mask {
+  fill: hsl(var(--primary) / 0.2);
+}
+
+.dark .react-flow__minimap-node {
+  fill: hsl(var(--muted-foreground));
+  stroke: hsl(var(--border));
+}
+
+.dark .react-flow__controls {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+
+.dark .react-flow__controls-button {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.dark .react-flow__controls-button:hover {
+  background-color: hsl(var(--accent));
+}
