@@ -16,60 +16,54 @@ export function autoLayout(nodes: MessageNode[]): Map<string, { x: number; y: nu
 
   if (nodes.length === 0) return positions
 
+  // Sort nodes by createdAt to ensure parents are processed before children
+  const sortedNodes = [...nodes].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+
   // Build tree structure
   const nodeMap = new Map<string, LayoutNode>()
   const roots: LayoutNode[] = []
 
-  for (const node of nodes) {
+  for (const node of sortedNodes) {
     nodeMap.set(node.id, { ...node, children: [], depth: 0, index: 0 })
   }
 
-  for (const node of nodes) {
+  for (const node of sortedNodes) {
     const layoutNode = nodeMap.get(node.id)!
     if (node.parentId) {
       const parent = nodeMap.get(node.parentId)
       if (parent) {
         layoutNode.depth = parent.depth + 1
         parent.children.push(layoutNode)
+      } else {
+        // Orphan node - treat as root
+        console.warn('Orphan node detected:', node.id, 'parentId:', node.parentId)
+        roots.push(layoutNode)
       }
     } else {
       roots.push(layoutNode)
     }
   }
 
-  // Calculate positions using DFS
+  // Calculate positions using DFS (pyramid layout)
   let currentY = 0
 
   function layoutSubtree(node: LayoutNode): number {
-    const startY = currentY
-
-    if (node.children.length === 0) {
-      positions.set(node.id, {
-        x: node.depth * (NODE_WIDTH + HORIZONTAL_GAP),
-        y: currentY,
-      })
-      currentY += NODE_HEIGHT + VERTICAL_GAP
-      return startY
-    }
-
-    let minChildY = Infinity
-    let maxChildY = -Infinity
-
-    for (const child of node.children) {
-      const childY = layoutSubtree(child)
-      minChildY = Math.min(minChildY, childY)
-      maxChildY = Math.max(maxChildY, childY)
-    }
-
-    // Center parent between children
-    const centerY = (minChildY + maxChildY) / 2
-
-    positions.set(node.id, {
+    // Position current node
+    const pos = {
       x: node.depth * (NODE_WIDTH + HORIZONTAL_GAP),
-      y: centerY,
-    })
+      y: currentY,
+    }
+    positions.set(node.id, pos)
 
-    return centerY
+    const nodeY = currentY
+    currentY += NODE_HEIGHT + VERTICAL_GAP
+
+    // Layout children (they will automatically go right and down)
+    for (const child of node.children) {
+      layoutSubtree(child)
+    }
+
+    return nodeY
   }
 
   for (const root of roots) {
