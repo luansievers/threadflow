@@ -4,6 +4,8 @@
 
 Visual AI chat with non-linear conversation branching. Unlike traditional chats, each message is a node on an infinite canvas, allowing you to create branches from any AI response to explore different reasoning paths.
 
+![ThreadFlow Demo](docs/images/main-demo.png)
+
 ## Features
 
 - **Visual Canvas** - Infinite canvas powered by React Flow for exploring conversations spatially
@@ -71,6 +73,14 @@ npm run build    # Production build
 npm run lint     # Run ESLint
 npm run preview  # Preview production build
 ```
+
+## Screenshots
+
+### Dark Mode
+![Dark Mode](docs/images/dark-mode.png)
+
+### Tags System
+![Tags Demo](docs/images/tags-demo.png)
 
 ## License
 
