@@ -1,11 +1,14 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { cn } from '@/lib/utils'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export interface MessageNodeData {
   role: 'user' | 'assistant'
   content: string
   model?: string
+  onBranch?: () => void
 }
 
 type MessageNodeProps = NodeProps & {
@@ -16,17 +19,21 @@ export const MessageNode = memo(function MessageNode({
   data,
   selected,
 }: MessageNodeProps) {
+  const [hovered, setHovered] = useState(false)
   const isUser = data.role === 'user'
+  const isAssistant = data.role === 'assistant'
 
   return (
     <div
       className={cn(
-        'max-w-[400px] rounded-lg border p-3 shadow-sm',
+        'relative max-w-[400px] rounded-lg border p-3 shadow-sm',
         isUser
           ? 'border-blue-500 bg-blue-500/10'
           : 'border-green-500 bg-green-500/10',
         selected && 'ring-2 ring-primary'
       )}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       <Handle
         type="target"
@@ -55,6 +62,20 @@ export const MessageNode = memo(function MessageNode({
         position={Position.Right}
         className="!bg-muted-foreground"
       />
+
+      {isAssistant && hovered && data.onBranch && (
+        <Button
+          size="icon"
+          variant="secondary"
+          className="absolute -bottom-3 left-1/2 h-6 w-6 -translate-x-1/2 rounded-full"
+          onClick={(e) => {
+            e.stopPropagation()
+            data.onBranch?.()
+          }}
+        >
+          <Plus className="h-3 w-3" />
+        </Button>
+      )}
     </div>
   )
 })

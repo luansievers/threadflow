@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -17,13 +17,13 @@ export function SettingsModal() {
   const [localAnthropic, setLocalAnthropic] = useState(anthropicKey)
   const [open, setOpen] = useState(false)
 
-  // Sync local state when modal opens or store values change
-  useEffect(() => {
-    if (open) {
+  const handleOpenChange = (newOpen: boolean) => {
+    if (newOpen) {
       setLocalOpenAI(openaiKey)
       setLocalAnthropic(anthropicKey)
     }
-  }, [open, openaiKey, anthropicKey])
+    setOpen(newOpen)
+  }
 
   const handleSave = () => {
     setOpenAIKey(localOpenAI)
@@ -32,7 +32,7 @@ export function SettingsModal() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon">
           <Settings className="h-4 w-4" />
