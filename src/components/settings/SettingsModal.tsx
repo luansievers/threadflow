@@ -11,11 +11,13 @@ import { Input } from '@/components/ui/input'
 import { Settings, Download, Upload } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { useConversationStore } from '@/store/conversation-store'
+import { useUIStore } from '@/store/ui-store'
 import { exportAllConversations, importConversations, downloadJson } from '@/lib/export'
 
 export function SettingsModal() {
   const { openaiKey, anthropicKey, setOpenAIKey, setAnthropicKey } = useSettingsStore()
   const { loadConversations } = useConversationStore()
+  const { theme, setTheme } = useUIStore()
   const [localOpenAI, setLocalOpenAI] = useState(openaiKey)
   const [localAnthropic, setLocalAnthropic] = useState(anthropicKey)
   const [open, setOpen] = useState(false)
@@ -89,6 +91,26 @@ export function SettingsModal() {
               onChange={(e) => setLocalAnthropic(e.target.value)}
               placeholder="sk-ant-..."
             />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Theme</label>
+            <div className="flex gap-2">
+              <Button
+                variant={theme === 'light' ? 'default' : 'outline'}
+                onClick={() => setTheme('light')}
+                className="flex-1"
+              >
+                Light
+              </Button>
+              <Button
+                variant={theme === 'dark' ? 'default' : 'outline'}
+                onClick={() => setTheme('dark')}
+                className="flex-1"
+              >
+                Dark
+              </Button>
+            </div>
           </div>
 
           <div className="flex gap-2 border-t pt-4">
