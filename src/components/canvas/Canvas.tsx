@@ -5,21 +5,34 @@ import {
   MiniMap,
   useNodesState,
   useEdgesState,
-  type Node,
   type Edge,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
-const initialNodes: Node[] = [
+import { MessageNode } from './MessageNode'
+
+const nodeTypes = {
+  message: MessageNode,
+}
+
+const initialNodes = [
   {
     id: '1',
-    type: 'default',
+    type: 'message',
     position: { x: 0, y: 0 },
-    data: { label: 'Hello' },
+    data: { role: 'user' as const, content: 'Hello, how are you?' },
+  },
+  {
+    id: '2',
+    type: 'message',
+    position: { x: 500, y: 0 },
+    data: { role: 'assistant' as const, content: 'I am doing well, thank you!', model: 'gpt-4o' },
   },
 ]
 
-const initialEdges: Edge[] = []
+const initialEdges: Edge[] = [
+  { id: 'e1-2', source: '1', target: '2' },
+]
 
 export function Canvas() {
   const [nodes, , onNodesChange] = useNodesState(initialNodes)
@@ -32,6 +45,7 @@ export function Canvas() {
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes}
         fitView
       >
         <Background />
