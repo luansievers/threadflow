@@ -41,7 +41,7 @@ function CanvasInner() {
     createConversation,
   } = useConversationStore()
 
-  const { openaiKey } = useSettingsStore()
+  const { openaiKey, anthropicKey } = useSettingsStore()
   const [branchState, setBranchState] = useState<BranchState | null>(null)
 
   // Calculate next position for a child node
@@ -105,8 +105,12 @@ function CanvasInner() {
     parentNodeId: string | null,
     position: { x: number; y: number }
   ) => {
-    if (!openaiKey) {
-      alert('Please set your OpenAI API key in settings')
+    const apiKey = selectedModel.startsWith('claude')
+      ? anthropicKey
+      : openaiKey
+
+    if (!apiKey) {
+      alert(`Please set your ${selectedModel.startsWith('claude') ? 'Anthropic' : 'OpenAI'} API key in settings`)
       return
     }
 
@@ -129,7 +133,7 @@ function CanvasInner() {
     try {
       // Build chat history and send to AI
       const history = buildChatHistory([...messageNodes, userMessage], userMessage.id)
-      const response = await sendAIMessage(history, openaiKey, selectedModel)
+      const response = await sendAIMessage(history, apiKey, selectedModel)
 
       // Add AI response
       await addMessage({
@@ -148,6 +152,7 @@ function CanvasInner() {
     }
   }, [
     openaiKey,
+    anthropicKey,
     currentConversationId,
     messageNodes,
     selectedModel,

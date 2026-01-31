@@ -1,13 +1,6 @@
 import { sendOpenAIMessage, type ChatMessage } from './openai'
+import { sendAnthropicMessage } from './anthropic'
 import type { AIModel, MessageNode } from '@/types'
-
-export interface AIService {
-  sendMessage: (
-    messages: ChatMessage[],
-    apiKey: string,
-    model: AIModel
-  ) => Promise<{ content: string; model: string }>
-}
 
 export function buildChatHistory(
   nodes: MessageNode[],
@@ -42,6 +35,10 @@ export async function sendAIMessage(
 ): Promise<{ content: string; model: string }> {
   if (model.startsWith('gpt')) {
     return sendOpenAIMessage(messages, apiKey, model)
+  }
+
+  if (model.startsWith('claude')) {
+    return sendAnthropicMessage(messages, apiKey, model)
   }
 
   throw new Error(`Unsupported model: ${model}`)
